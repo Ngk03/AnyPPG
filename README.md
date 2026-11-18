@@ -5,7 +5,7 @@
       <img src="https://img.shields.io/badge/arXiv-2511.01747-b31b1b.svg" alt="arXiv">
     </a>
   </p>
-  <p><em>🚧 This work is ongoing - improvements, new releases, and further code optimization will follow.</em></p>
+  <!-- <p><em>🚧 This work is ongoing - improvements, new releases, and further code optimization will follow.</em></p> -->
 </div>
 
 
