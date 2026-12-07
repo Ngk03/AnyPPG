@@ -113,7 +113,7 @@ def bootstrap_ci(y_true, y_pred, y_prob, metric_func, n_classes, task_type):
     return ci_results
 
 
-def run_linear_probe_solver(data_dir, task_type="classification"):
+def run_linear_probe_solver(data_dir, task_type="classification", *, n_jobs=-1):
     try:
         X_train, y_train = load_npz(data_dir / "train_embeds.npz")
         X_test, y_test = load_npz(data_dir / "test_embeds.npz")
@@ -146,7 +146,7 @@ def run_linear_probe_solver(data_dir, task_type="classification"):
         param_grid = {"reg__alpha": [0.1, 1.0, 10.0, 100.0]}
         scoring = "neg_mean_absolute_error"
 
-    search = GridSearchCV(pipe, param_grid, cv=CV_FOLDS, scoring=scoring, n_jobs=-1, verbose=1)
+    search = GridSearchCV(pipe, param_grid, cv=CV_FOLDS, scoring=scoring, n_jobs=n_jobs, verbose=1)
     search.fit(X_train, y_train)
     best_model = search.best_estimator_
     

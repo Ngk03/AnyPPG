@@ -3,6 +3,10 @@ a modularized deep neural network for 1-d signal data, pytorch version
  
 Shenda Hong, Mar 2020
 """
+
+# Adapted from ECGFounder's Net1D to return pooled encoder features.
+# Net1D originates in hsd1503/resnet1d. See licenses/ECGFounder.txt
+# and licenses/ResNet1D.txt for the upstream terms.
 import torch
 import torch.nn as nn
 import torch.nn.functional as F

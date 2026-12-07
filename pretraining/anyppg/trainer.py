@@ -264,7 +264,7 @@ class Trainer:
         with torch.inference_mode():
             for batch_idx, (_, ppg_data, ecg_data) in enumerate(self.valid_loader): 
                 outputs = self.model(ppg_data, ecg_data)
-                loss = outputs['loss']
+                loss = outputs['loss_clip']
                 val_loss += loss.item()
                 val_steps += 1
                 

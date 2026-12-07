@@ -1,15 +1,11 @@
-import numpy as np
-import matplotlib.pyplot as plt
-
-import os
 import glob
-import lmdb
-import torch
+import os
 import pickle
+
+import lmdb
 import numpy as np
-from functools import reduce
-from torch.utils import data 
-from scipy.signal import resample
+import torch
+from torch.utils import data
 
 
 class ChunkDataset(data.Dataset):
@@ -25,7 +21,6 @@ class ChunkDataset(data.Dataset):
         if self.norm_data:
             ppg_data = self.normalize(ppg_data, self.norm_method)
             ecg_data = self.normalize(ecg_data, self.norm_method)
-        # ecg_data = resample(ecg_data, num=1250, axis=-1)
         ppg_data = np.expand_dims(ppg_data, axis=1)
         ecg_data = np.expand_dims(ecg_data, axis=1)
         return files, torch.tensor(ppg_data, dtype=torch.float32), torch.tensor(ecg_data, dtype=torch.float32)
@@ -51,13 +46,12 @@ class ChunkDataset(data.Dataset):
 
     @staticmethod
     def load_lmdb_data(lmdb_path: str, max_readers: int = 16):
-        env = lmdb.open(
+        with lmdb.open(
             lmdb_path,
             readonly=True,
             lock=False,
             max_readers=max_readers,
-        )
-        with env.begin() as txn:
+        ) as env, env.begin() as txn:
             data = [pickle.loads(value) for _, value in txn.cursor()]
 
         file = np.stack([row[0] for row in data], axis=0)

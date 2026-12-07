@@ -1,19 +1,11 @@
-# Pretraining Codebase for AnyPPG and Baselines
+# Pretraining
 
-This directory contains the source code for the pretraining experiments presented in the paper, including the proposed **AnyPPG** method and the self-supervised learning baselines: **SimCLR** and **BYOL**.
+Reference scripts for ECG-guided contrastive pretraining (AnyPPG) and PPG-only baselines (SimCLR and BYOL).
 
-## Overview
+| Method | Training entry point | Launcher |
+| --- | --- | --- |
+| AnyPPG | [main.py](anyppg/main.py) | [run_experiment.sh](anyppg/run_experiment.sh) |
+| SimCLR | [main.py](simclr/main.py) | [run_experiment.sh](simclr/run_experiment.sh) |
+| BYOL | [main.py](byol/main.py) | [run_experiment.sh](byol/run_experiment.sh) |
 
-- **AnyPPG**: The proposed method utilizing PPG-ECG CLIP-based pretraining.
-- **SimCLR**: A contrastive learning baseline implementation.
-- **BYOL**: A self-supervised learning baseline implementation (Bootstrap Your Own Latent).
-
-## Directory Structure
-
-- `anyppg/`: Contains the implementation of the AnyPPG method.
-- `simclr/`: Contains the implementation of the SimCLR baseline.
-- `byol/`: Contains the implementation of the BYOL baseline.
-
-## Data Preprocessing
-
-For details regarding the specific processing of the pretraining datasets, please refer to the `AnyPPG/preprocessing` directory.
+Pretraining expects LMDB chunks from [preprocessing](../preprocessing/README.md) (`train/`, `valid/`, and `test/` splits of paired 10-second windows at 125 Hz PPG and 500 Hz ECG). AnyPPG additionally requires a frozen single-lead [ECGFounder](https://github.com/PKUDigitalHealth/ECGFounder) checkpoint (`--ecgfounder-checkpoint`, not bundled here). Adjust GPU settings and paths in the launcher scripts for your environment.

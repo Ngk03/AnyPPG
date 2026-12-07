@@ -1,26 +1,22 @@
-# AnyPPG Model Loading
+# AnyPPG PPG encoder
 
-This directory contains the necessary files to load and use the pre-trained **AnyPPG** model.
+The released checkpoint, `anyppg_ckpt.pth`, contains the pretrained PPG encoder. The encoder produces one 512-dimensional embedding per input window.
 
-## Contents
+See the [Quickstart](../README.md#quickstart) for the demo.
 
-- `anyppg_ckpt.pth`: The pre-trained model checkpoint weights.
-- `resnet1d.py`: The implementation of the 1D ResNet model architecture used by AnyPPG.
-- `demo_load_anyppg.py`: A demonstration script showing how to instantiate the model and load the weights.
+## Load the encoder in Python
 
-## Usage
+Prepare `ppg_windows` as a z-score-normalized `float32` tensor of shape `(batch, 1, samples)` at 125 Hz. A 10-second window contains 1,250 samples.
 
-To load the pre-trained AnyPPG model, you can use the code provided in `demo_load_anyppg.py`.
+```python
+import torch
 
-### Prerequisites
+from load_anyppg.encoder import load_anyppg_encoder
 
-- Python 3.x
-- PyTorch
-
-### Example Code
-
-You can run the demo script directly:
-
-```bash
-python demo_load_anyppg.py
+device = "cuda"
+encoder = load_anyppg_encoder(device=device)
+with torch.inference_mode():
+    embeddings = encoder(ppg_windows.to(device))
 ```
+
+Pass `checkpoint=path` to load a compatible AnyPPG encoder state dict.

@@ -4,6 +4,9 @@ a modularized deep neural network for 1-d signal data, pytorch version
 Shenda Hong, Mar 2020
 """
 
+# Adapted from hsd1503/resnet1d's Net1D to return PPG encoder features.
+# See licenses/ResNet1D.txt for the Apache-2.0 license.
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F

@@ -55,13 +55,6 @@ def setup_logging(log_dir = "./preprocessing/mc_med/logs") -> None:
 # ==================== Main Program ====================
 def main() -> None:
     """Enhanced logging main flow"""
-    # Configuration parameters
-    # config = {
-    #     "dataset_dir": "/wujidata/ngk/PPGFounder/datasets/MC-MED/data/waveforms",
-    #     "save_dir": "/wujidata/ngk/PPGFounder/datasets/MC-MED/MCMED_Patient_Level",
-    #     "num_workers": 16,
-    # }
-
     config = {
         "dataset_dir": "/path/to/datasets/MC-MED/data/waveforms",
         "save_dir": "./preprocessing/mc_med/MCMED_Patient_Level_PPG",

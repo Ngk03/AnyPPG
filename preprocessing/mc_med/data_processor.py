@@ -293,6 +293,7 @@ class MCMEDProcessor:
         return correct_ecg_signal, invert_ratios
 
 
+    # Adapted from NeuroKit's ecg_invert.py. See licenses/NeuroKit.txt (MIT).
     def record_ecg_invert_checker(self, ecg_signal: np.ndarray, sampling_rate: float = 500, threshold: float = 0.5):
         """**ECG signal inversion**
 

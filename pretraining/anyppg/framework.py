@@ -3,6 +3,8 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.checkpoint import checkpoint 
 from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Optional
 try:
     from loss import CLIPLoss
 except:
@@ -10,7 +12,7 @@ except:
 
 @dataclass
 class ECGFounderConfig:
-    ckpt_path: str = './checkpoints/ECGFounder/checkpoint.pth'
+    ckpt_path: str = str(Path(__file__).resolve().parent / 'checkpoints/ECGFounder/checkpoint.pth')
     in_channels: int = 1
     base_filters: int = 64
     ratio: float = 1.0 
@@ -22,6 +24,7 @@ class ECGFounderConfig:
     verbose: bool = False
     use_bn: bool = True
     use_do: bool = False
+    anyppg_ckpt_path: Optional[str] = None
     
 @dataclass
 class PPGEncoderConfig:
@@ -38,6 +41,10 @@ class PPGEncoderConfig:
     verbose: bool = False
 
 def create_ecgfounder(cfg: ECGFounderConfig):
+    checkpoint_path = Path(cfg.anyppg_ckpt_path or cfg.ckpt_path).expanduser()
+    if not checkpoint_path.is_file():
+        raise FileNotFoundError(f"ECG encoder checkpoint not found: {checkpoint_path}")
+
     try:
         from backbone.ecgfounder import ECGNet1D
     except:
@@ -55,14 +62,23 @@ def create_ecgfounder(cfg: ECGFounderConfig):
         use_bn=cfg.use_bn,
         use_do=cfg.use_do
     )
-    if cfg.ckpt_path:
-        try:
-            ckpt = torch.load(cfg.ckpt_path, weights_only=False, map_location='cpu')
-            params = ckpt['state_dict'] if 'state_dict' in ckpt else ckpt
-            unmatched_keys = model.load_state_dict(params, strict=False)
-            print(f"Loaded ECGFounder from {cfg.ckpt_path}, unmatched keys: {unmatched_keys}")
-        except Exception as e:
-            print(f"Warning: Failed to load ECGFounder checkpoint: {e}")
+    try:
+        if cfg.anyppg_ckpt_path is not None:
+            state = torch.load(checkpoint_path, weights_only=True, map_location='cpu')['model_state_dict']
+            state = {name.removeprefix('module.'): value for name, value in state.items()}
+            encoder_params = {
+                name.removeprefix('ecg_encoder.'): value
+                for name, value in state.items()
+                if name.startswith('ecg_encoder.')
+            }
+        else:
+            # The upstream training checkpoint carries metadata alongside the state dict.
+            checkpoint = torch.load(checkpoint_path, weights_only=False, map_location='cpu')
+            params = checkpoint.get('state_dict', checkpoint)
+            encoder_params = {name: value for name, value in params.items() if not name.startswith('dense.')}
+        model.load_state_dict(encoder_params)
+    except Exception as error:
+        raise RuntimeError(f"Could not load the ECGFounder encoder from {checkpoint_path}: {error}") from error
     return model
 
 def create_ppgencoder(cfg: PPGEncoderConfig):

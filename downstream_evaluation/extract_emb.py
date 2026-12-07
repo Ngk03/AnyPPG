@@ -3,7 +3,6 @@ import torch
 import numpy as np
 import torch.nn as nn
 from tqdm import tqdm
-from get_model import get_model
 from torch.utils.data import TensorDataset, DataLoader
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from scipy.signal import resample
@@ -11,16 +10,19 @@ import torch.multiprocessing as mp
 from typing import Tuple, List, Dict
 from numpy.typing import NDArray
 
+if __package__:
+    from .get_model import get_model
+else:
+    from get_model import get_model
+
 
 def read_known_npz_data(path: str, signal_key: str, label_key: str) -> Tuple[NDArray[np.float32], NDArray[np.float32]]:
-    data = np.load(path)
-    sigs = data[signal_key]
-    labels = data[label_key]
-    
+    with np.load(path) as data:
+        signals, labels = data[signal_key], data[label_key]
+
     if labels.ndim == 0:
-        labels = np.array([labels.item()])
-    
-    return sigs, labels
+        labels = labels.reshape(1)
+    return signals, labels
 
 
 def extract_split_embeddings(
@@ -39,38 +41,39 @@ def extract_split_embeddings(
     target_duration: int = 10,
     progress_bar: tqdm = None
 ):
-    target_data_path = dataset_dir / data_name / f'{split}.npz'
-    
-    sigs, labels = None, None
+    split_dir = dataset_dir / data_name
+    split_file = split_dir / f"{split}.npz"
+    data_paths = [split_file] if split_file.is_file() else sorted((split_dir / split).glob("*.npz"))
+    if not data_paths:
+        raise FileNotFoundError(f"No input found at {split_file} or in {split_dir / split}/")
 
-    if not target_data_path.exists():
-        target_data_dir = dataset_dir / data_name / split
-        if not target_data_dir.exists():
-            if progress_bar: progress_bar.write(f"Skipping {target_data_path}: Not found.")
-            return
+    signal_parts, label_parts = [], []
+    for path in data_paths:
+        signals, labels = read_known_npz_data(str(path), signal_key, label_key)
+        if labels.ndim == 2 and labels.shape[1] == 1:
+            labels = labels.reshape(-1)
+        if signals.ndim == 1 and len(labels) == 1:
+            signals = signals[np.newaxis, :]
+        if signals.ndim == 2:
+            signals = signals[:, np.newaxis, :]
+        if signals.ndim == 0 or len(signals) != len(labels):
+            raise ValueError(f"Mismatched sample and label counts in {path}")
+        if len(signals):
+            signal_parts.append(signals)
+            label_parts.append(labels)
 
-        data_paths = list(target_data_dir.glob('*.npz'))
-        if progress_bar: progress_bar.write(f"Loading {len(data_paths)} files from {target_data_dir}...")
-        
-        sigs_list, labels_list = [], []
-        for p in data_paths:
-            s, l = read_known_npz_data(str(p), signal_key, label_key)
-            if len(s) > 0:
-                s = s.squeeze()
-                if len(s) > 0:
-                    sigs_list.append(s)
-                    labels_list.append(l)
-        
-        if not sigs_list: return
-        sigs = np.concatenate(sigs_list, axis=0)
-        labels = np.concatenate(labels_list, axis=0)
-    else:
-        if progress_bar: progress_bar.write(f"Loading {target_data_path}...")
-        sigs, labels = read_known_npz_data(str(target_data_path), signal_key, label_key)
+    if not signal_parts:
+        raise ValueError(f"No samples in the {split} split: {split_dir}")
+    sigs = np.concatenate(signal_parts, axis=0) if len(signal_parts) > 1 else signal_parts[0]
+    labels = np.concatenate(label_parts, axis=0) if len(label_parts) > 1 else label_parts[0]
+    if model_name == "anyppg":
+        if sigs.ndim != 3 or sigs.shape[1] != 1 or not sigs.shape[-1]:
+            raise ValueError("Expected PPG arrays with shape (N, L) or (N, 1, L)")
+        if labels.ndim != 1:
+            raise ValueError("Expected one label per segment")
+        if not np.isfinite(sigs).all() or not np.isfinite(labels).all():
+            raise ValueError(f"Non-finite signals or labels in the {split} split")
 
-    if sigs.ndim == 2:
-        sigs = sigs[:, np.newaxis, :]
-    
     target_len = int(target_sr * target_duration)
     current_len = sigs.shape[-1]
     
@@ -102,6 +105,10 @@ def extract_split_embeddings(
         
         for x, y in iterator:
             x = x.to(device)
+            if model_name == "anyppg":
+                mean = x.mean(dim=-1, keepdim=True)
+                std = x.std(dim=-1, correction=0, keepdim=True)
+                x = (x - mean) / std.clamp_min(1e-8)
             if model_name != 'chronos-2' and model_name != 'chronos-2-synth' and model_name != 'chronos-2-small' and model_name != 'moment':
                 out = model(x)
             elif model_name == 'chronos-2' or model_name == 'chronos-2-synth' or model_name == 'chronos-2-small':
@@ -135,10 +142,26 @@ def process_single_task_on_gpu(
     num_workers: int, 
     save_root: str
 ):
-    """
-    单个 GPU 进程的任务函数：加载一个模型，跑一个特定的数据集任务
-    """
-    device = torch.device(f"cuda:{gpu_id}")
+    return process_single_task(
+        device=torch.device(f"cuda:{gpu_id}"),
+        model_cfg=model_cfg,
+        ds_cfg=ds_cfg,
+        task_cfg=task_cfg,
+        batch_size=batch_size,
+        num_workers=num_workers,
+        save_root=save_root,
+    )
+
+
+def process_single_task(
+    device: torch.device,
+    model_cfg: Dict,
+    ds_cfg: Dict,
+    task_cfg: Dict,
+    batch_size: int,
+    num_workers: int,
+    save_root: str | Path,
+) -> Path:
     model_name = model_cfg['name']
     ckpt_path = model_cfg['ckpt']
     model_sr = model_cfg.get('sr', 125)
@@ -148,21 +171,12 @@ def process_single_task_on_gpu(
     ds_name = ds_root.stem
     task_name = task_cfg['name']
     
-    job_desc = f"[GPU {gpu_id}] {model_name[:10]}..|{ds_name}|{task_name}"
-    
-    if 'chronos' not in model_name:
-        model = get_model(model_name, ckpt_path)
-        model = model.to(device)
-    else:
-        model = get_model(model_name, ckpt_path, device)
-
+    model = get_model(model_name, ckpt_path, device)
+    if "chronos" not in model_name:
+        model.to(device)
     save_dir = Path(save_root) / model_name / ds_name / task_name
-    
-    splits = ['train', 'test']
-    
-    pbar = tqdm(splits, desc=job_desc, position=gpu_id, leave=False)
-    
-    for split in pbar:
+
+    for split in ("train", "test"):
         extract_split_embeddings(
             model_name=model_name,
             model=model,
@@ -177,10 +191,8 @@ def process_single_task_on_gpu(
             save_dir=save_dir,
             target_sr=model_sr,
             target_duration=model_dur,
-            progress_bar=None 
         )
-            
-    pbar.close()
+    return save_dir
 
 
 def main():

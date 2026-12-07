@@ -215,15 +215,7 @@ class MCMEDExtractor:
                 pass  # 不收集结果
 
 if __name__ == '__main__':
-    # # 提取同步 PPG 和 ECG 数据
-    # dataset_dir = '/wujidata/ngk/PPGFounder/datasets/MC-MED/data/waveforms'
-    # save_dir = '/wujidata/ngk/PPGFounder/datasets/MC-MED/MCMED_Patient_Level'
-    # extractor = MCMEDExtractor(dataset_dir, save_dir)
-    # extractor.extract_whole_dataset_sync_ppg_ecg()
-
-    # 仅提取 PPG 数据
-    dataset_dir = '/wujidata/ngk/PPGFounder/datasets/MC-MED/data/waveforms'
-    save_dir = '/wujidata/ngk/PPGFounder/datasets/MC-MED/MCMED_Patient_Level_PPG'
+    dataset_dir = '/path/to/datasets/MC-MED/data/waveforms'
+    save_dir = './preprocessing/mc_med/MCMED_Patient_Level_PPG'
     extractor = MCMEDExtractor(dataset_dir, save_dir)
     extractor.extract_whole_dataset_ppg()
-    # extractor.extract_csn_sync_ppg_ecg('/data2/2shared/mc-med/data/waveforms/001/98988001')

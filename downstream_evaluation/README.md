@@ -1,58 +1,59 @@
-# Downstream Evaluation Module
+# Downstream evaluation
 
-This module is designed for evaluating pretrained PPG models on various downstream tasks using Linear Probing (LP).
+Evaluate the [pretrained AnyPPG encoder](../load_anyppg/anyppg_ckpt.pth) on prepared PPG datasets.
+Run these commands from the repository root on a CUDA GPU.
 
-## Directory Structure
-
-- `eval_models/`: Store your models and checkpoints here (e.g., `.pt`, `.pth`, `.pkl`).
-- `preprocessed_datasets/`: Root directory for downstream datasets.
-- `results/`: Evaluation results (Excel reports).
-- `eval_embeddings/`: Cached embeddings extracted from models.
-
-## Dataset Preparation
-
-Datasets should be placed in the `preprocessed_datasets/` directory. Each dataset should have its own folder containing `train.npz` and `test.npz` (or subdirectories for split data).
-
-### Data Format (NPZ)
-Each `.npz` file must contain:
-- `signals` (or specified signal key): A numpy array of shape `(N, L)` or `(N, 1, L)`.
-- `labels` (or specified label key): A numpy array of labels corresponding to the signals.
-
-Example structure:
-```text
-preprocessed_datasets/
-├── butppg/
-│   ├── DBPData/
-│   │   ├── train.npz
-│   │   └── test.npz
-│   └── ...
-└── dalia/
-    └── HRData/
-        ├── train.npz
-        └── test.npz
-```
-
-## Running Evaluation
-
-### 1. Batch Evaluation
-To run all models across all datasets and tasks defined in the configuration:
 ```bash
-python run_all.py
+python -m pip install -r downstream_evaluation/requirements.txt
+python downstream_evaluation/run_all.py --help
 ```
-This script will:
-1. Extract embeddings for each model/dataset/task combination across available GPUs.
-2. Train a linear probe (Logistic Regression for classification, Ridge for regression).
-3. Calculate metrics (AUROC, ACC for classification; MAE, R2 for regression) with 95% Bootstrap Confidence Intervals.
-4. Log results into an Excel report in the `results/` folder.
 
-### 2. Manual Embedding Extraction
-If you only want to extract embeddings:
+## PPG-DaLiA heart-rate regression
+
+For this example, provide 8-second [PPG-DaLiA](https://archive.ics.uci.edu/dataset/495/ppg-dalia) windows and heart-rate labels in `<data-root>/dalia/HRData/`.
+
+| File | Arrays |
+| --- | --- |
+| `train.npz` | `PPG` and `HR` for the training split |
+| `test.npz` | `PPG` and `HR` for the held-out split |
+
+Use `PPG` of shape `(N, L)` or `(N, 1, L)` and `HR` of shape `(N,)` or `(N, 1)` in beats per minute. Set `--duration` to match the actual input window length in seconds.
+
 ```bash
-python extract_emb.py
+python downstream_evaluation/run_all.py \
+  --dataset dalia --task HRData --data-root /path/to/prepared-datasets \
+  --output-dir /path/to/evaluation --duration 8
 ```
 
-## Configuration
+The command saves embeddings, test metrics, and predictions in `--output-dir`.
 
-- **Models**: Edit `MODELS` list in `run_all.py` or `extract_emb.py`.
-- **Datasets**: Edit `DATASETS` list in `run_all.py`.
-- **GPUs**: Set `AVAILABLE_GPUS` in `run_all.py`.
+## Synthetic example
+
+Generate synthetic PPG windows and run feature extraction, linear probing, and reporting.
+
+```bash
+example_dir="$(mktemp -d)"
+python - "$example_dir" <<'PY'
+from pathlib import Path
+import sys
+
+import numpy as np
+
+task = Path(sys.argv[1]) / "dalia" / "HRData"
+task.mkdir(parents=True)
+rng = np.random.default_rng(42)
+time = np.arange(1250) / 125
+for split, count in (("train", 20), ("test", 8)):
+    hr = rng.uniform(55, 105, size=count)
+    ppg = np.sin(2 * np.pi * (hr[:, None] / 60) * time)
+    ppg += 0.05 * rng.normal(size=ppg.shape)
+    np.savez(task / f"{split}.npz", PPG=ppg.astype("float32"), HR=hr)
+PY
+python downstream_evaluation/run_all.py \
+  --dataset dalia --task HRData --data-root "$example_dir" \
+  --output-dir "$example_dir/output"
+```
+
+## Other prepared datasets
+
+[`run_all.py`](run_all.py) defines the supported `--dataset` and `--task` names. Place `train.npz` and `test.npz` (or NPZ shards in `train/` and `test/`) under `<data-root>/<dataset>/<task>/`.

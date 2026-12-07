@@ -1,131 +1,78 @@
-<div align="left">
-  <h1>AnyPPG: An ECG-Guided PPG Foundation Model Trained on Over 100,000 Hours of Recordings for Holistic Health Profiling</h1>
-  <p>
-    <a href="https://arxiv.org/abs/2511.01747">
-      <img src="https://img.shields.io/badge/arXiv-2511.01747-b31b1b.svg" alt="arXiv">
-    </a>
-  </p>
-  <!-- <p><em>🚧 This work is ongoing - improvements, new releases, and further code optimization will follow.</em></p> -->
-</div>
+<h2 align="center">
+  AnyPPG: An ECG-Guided PPG Foundation Model Trained on<br>
+  Over 100,000 Hours of Recordings for Holistic Health Profiling
+</h2>
 
+<p align="center">
+  Guangkun Nie · Xiaocheng Fang · Gongzheng Tang · Yujie Xiao · Jun Li · Bo Liu · Hongyan Li · Shenda Hong
+  <br>
+  <strong>KDD 2026</strong> · AI4Science Track ·
+  <img src="docs/assets/icons/microphone.svg" width="14" height="14" alt=""> <strong>Oral Presentation</strong>
+</p>
 
----
+<p align="center">
+  <a href="https://doi.org/10.1145/3770855.3818911"><img src="docs/assets/links/paper.svg" height="30" alt="Paper"></a>
+  <a href="supplementary_material.pdf"><img src="docs/assets/links/supplement.svg" height="30" alt="Supplementary materials"></a>
+  <a href="load_anyppg/anyppg_ckpt.pth"><img src="docs/assets/links/weights.svg" height="30" alt="Pretrained encoder weights"></a>
+</p>
 
-## 🩺 Overview
+<p align="center">
+  <a href="#quickstart">Quickstart</a> · <a href="#workflow-guides">Workflow guides</a> · <a href="#citation">Citation</a>
+</p>
 
-**AnyPPG** is a **photoplethysmography (PPG) foundation model** pretrained on **over 100,000 hours** of synchronized **PPG-ECG recordings** from **58,796 subjects**, using a CLIP-style contrastive alignment framework to learn physiologically meaningful representations.
+<p align="center">
+  <img src="docs/assets/anyppg-overview.png" width="800" alt="Study overview showing the research question, paired PPG and ECG data sources, ECG-guided pretraining, and downstream evaluation">
+</p>
 
-AnyPPG demonstrates strong and versatile performance across a wide range of downstream tasks, including:
-- **Conventional physiological analyses** across eight clinical and wearable datasets covering 15 downstream tasks, it achieves SOTA performance with best performance in 13 tasks. 
-- **Large-scale phenome-wide disease detection** on the MC-MED dataset, achieving meaningful discriminative capability (AUC ≥ 0.70) for 307 phenotypes across 16 distinct phecode chapters, including 230 non-circulatory conditions such as dementia, chronic kidney disease, hyperkalemia, and glaucoma.
+## Overview
 
-**Note on MC-MED:** The MC-MED disease diagnosis checkpoints, corresponding disease names, and phecode mappings will be updated in the future. The codebase is also undergoing further organization and optimization.
+**AnyPPG** is a **photoplethysmography (PPG) foundation model** pretrained on **over 100,000 hours** of synchronized **PPG and electrocardiography (ECG) recordings** from **58,796 subjects**, using a CLIP-style contrastive alignment framework to learn physiologically meaningful representations.
 
----
+The KDD 2026 paper reports the following results.
 
-## 📂 Repository Structure
+- **Conventional physiological analyses** across eight clinical and wearable datasets, with the best performance on 13 of 15 tasks.
+- **Large-scale phenome-wide disease detection** on the [MC-MED](https://doi.org/10.1038/s41597-025-05419-5) dataset, achieving meaningful discriminative capability (AUC ≥ 0.70) for 307 phenotypes across 16 distinct phecode chapters, including 230 non-circulatory conditions such as dementia, chronic kidney disease, hyperkalemia, and glaucoma.
 
-The repository is organized into the following main directories:
+## Quickstart
 
-- **`preprocessing/`**: Scripts for data extraction and processing for various datasets (CFS, HSP, MC-MED, MESA, PulseDB).
-- **`pretraining/`**: Implementations of pretraining frameworks including AnyPPG (CLIP-style), SimCLR, and BYOL.
-- **`downstream_evaluation/`**: Tools and scripts for evaluating the pretrained models on downstream tasks using linear probing.
-- **`load_anyppg/`**: A self-contained module for easily loading the pretrained AnyPPG model and weights.
+Run the demo from the repository root with Python 3.10 or later on a CUDA GPU.
 
----
-
-## ⚙️ Getting Started
-
-### 🧩 Installation
-
-Clone the repository:
 ```bash
-git clone https://github.com/Ngk03/AnyPPG.git
-cd AnyPPG
+python -m pip install -r requirements.txt
+python load_anyppg/demo_load_anyppg.py
 ```
 
-### 🧠 Using the AnyPPG Encoder
+The demo loads the [pretrained PPG encoder weights](load_anyppg/anyppg_ckpt.pth) and prints `Output shape: (1, 512)` for a synthetic 10-second PPG segment.
 
-The easiest way to use the pretrained model is via the `load_anyppg` directory. The pretrained checkpoint is located at `load_anyppg/anyppg_ckpt.pth`.
+## Workflow guides
 
-**Input requirements**:
-- Sampling rate: 125 Hz
-- Normalization: z-score normalization along the time axis
-- Input shape: `(Batch Size, 1, Length)`
+| Guide | What it covers |
+| --- | --- |
+| [Encoder and weights](load_anyppg/README.md) | Load the pretrained PPG encoder in Python and extract embeddings. |
+| [Downstream evaluation](downstream_evaluation/README.md) | Evaluate the encoder on prepared NPZ data or run the synthetic example. |
+| [Data preparation](preprocessing/README.md) | Preprocessing scripts for CFS, HSP, MC-MED, MESA, and PulseDB. |
+| [Pretraining](pretraining/README.md) | Training scripts for AnyPPG, SimCLR, and BYOL. |
 
-You can refer to `load_anyppg/demo_load_anyppg.py` for a working example.
-
-```python
-import torch
-import sys
-sys.path.append('load_anyppg')
-from resnet1d import Net1D
-
-# AnyPPG encoder configuration
-anyppg_cfg = {
-    "in_channels": 1,
-    "base_filters": 64,
-    "ratio": 1.0,
-    "filter_list": [64, 160, 160, 400, 400, 512],
-    "m_blocks_list": [2, 2, 2, 3, 3, 1],
-    "kernel_size": 3,
-    "stride": 2,
-    "groups_width": 16,
-    "use_bn": True,
-    "use_do": True,
-    "verbose": False,
-}
-
-# Initialize encoder
-anyppg = Net1D(**anyppg_cfg)
-
-# Load pretrained model weights
-ckpt_path = "load_anyppg/anyppg_ckpt.pth"
-state_dict = torch.load(ckpt_path, map_location="cpu")
-anyppg.load_state_dict(state_dict)
-
-# Example forward pass
-x = torch.randn(1, 1, 1250) # 10 seconds at 125 Hz
-output = anyppg(x)
-print(f"Output shape: {output.shape}") # Expected: (1, 512)
-```
-
-### 📊 Downstream Usage
-
-To evaluate on a downstream task (e.g., heart rate regression or disease classification), freeze the encoder and attach a simple linear head:
-
-```python
-import torch.nn as nn
-
-# Freeze encoder
-for param in anyppg.parameters():
-    param.requires_grad = False
-
-# Linear probing model
-num_classes = 2 # Example for binary classification
-linear_head = nn.Linear(512, num_classes)
-model = nn.Sequential(anyppg, linear_head)
-```
-
-For full fine-tuning, simply unfreeze the encoder:
-```python
-for param in anyppg.parameters():
-    param.requires_grad = True
-```
-
----
-
-## 📘 Citation
+## Citation
 
 If you find AnyPPG useful in your research, please consider citing:
+
 ```bibtex
-@article{nie2025anyppg,
-  title   = {AnyPPG: An ECG-Guided PPG Foundation Model Trained on Over 100,000 Hours of Recordings for Holistic Health Profiling},
-  author  = {Nie, Guangkun and Tang, Gongzheng and Xiao, Yujie and Li, Jun and Huang, Shun and Zhang, Deyun and Zhao, Qinghao and Hong, Shenda},
-  journal = {arXiv preprint arXiv:2511.01747},
-  year    = {2025}
+@inproceedings{nie2026anyppg,
+  title     = {{AnyPPG}: An {ECG}-Guided {PPG} Foundation Model Trained on Over 100,000 Hours of Recordings for Holistic Health Profiling},
+  author    = {Nie, Guangkun and Fang, Xiaocheng and Tang, Gongzheng and Xiao, Yujie and Li, Jun and Liu, Bo and Li, Hongyan and Hong, Shenda},
+  booktitle = {Proceedings of the 32nd ACM SIGKDD Conference on Knowledge Discovery and Data Mining V.2},
+  pages     = {11717--11727},
+  year      = {2026},
+  publisher = {Association for Computing Machinery},
+  doi       = {10.1145/3770855.3818911}
 }
 ```
 
-### Acknowledgement
-This work builds upon the open-source implementation from <https://github.com/hsd1503/resnet1d>.
+## Acknowledgement
+
+This work builds upon [ResNet1D](https://github.com/hsd1503/resnet1d) and [ECGFounder](https://github.com/PKUDigitalHealth/ECGFounder).
+
+## License
+
+AnyPPG code and the [pretrained PPG encoder weights](load_anyppg/anyppg_ckpt.pth) are released under the [MIT License](LICENSE).

@@ -1,0 +1,7 @@
+-r ../requirements.txt
+numpy
+openpyxl
+pandas
+scikit-learn
+scipy
+tqdm

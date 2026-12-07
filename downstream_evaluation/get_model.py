@@ -1,13 +1,22 @@
-import os
+import sys
 import torch
 import torch.nn as nn
 from typing import Optional 
 from pathlib import Path
 
 
-def get_model(model_name: str, ckpt_path: str, device: Optional[torch.device] = None) -> nn.Module:
+def get_model(model_name: str, ckpt_path: str | Path | None, device: Optional[torch.device] = None) -> nn.Module:
     """Get model by name."""
     
+    if model_name == "anyppg":
+        # Direct script invocation puts the evaluation directory on sys.path.
+        repo_root = str(Path(__file__).resolve().parents[1])
+        if not __package__ and repo_root not in sys.path:
+            sys.path.insert(0, repo_root)
+        from load_anyppg.encoder import load_anyppg_encoder
+
+        return load_anyppg_encoder(ckpt_path, device=device or "cpu")
+
     # PaPaGei-S
     if model_name == 'papagei_s':
         from eval_models.papagei_s.papagei_s import ResNet1DMoE
